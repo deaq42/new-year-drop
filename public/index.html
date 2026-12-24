@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffaf2">
+  <title>Новогодний дроп — подарки для команды</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/" aria-label="Дроп — главная"><span class="brand-mark" aria-hidden="true">✳</span>Дроп<span class="brand-dot">.</span></a>
+      <nav aria-label="Навигация по странице">
+        <a href="#catalog">Каталог</a>
+        <a href="#rules">Правила</a>
+      </nav>
+      <button class="button button-outline organizer" id="open-admin" type="button"><span aria-hidden="true">⚙</span> Организатор</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-intro">
+        <p class="phase" id="phase" hidden><span></span><b id="phase-text"></b></p>
+        <h1 id="page-title">Новогодний<br>дроп<span>.</span></h1>
+        <p class="hero-copy" id="hero-copy">Выберите подарки от вендоров. У Деда Мороза в этом году — генератор случайных чисел.</p>
+        <div class="hero-actions">
+          <a class="button button-primary hero-link" href="#catalog" id="hero-link">К каталогу <span aria-hidden="true">↓</span></a>
+          <a class="button hero-rules-link" href="#rules">Правила</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><img src="/holiday.webp" alt="" width="1200" height="800" fetchpriority="high"></div>
+    </section>
+
+    <section class="rules" id="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title">Правила розыгрыша</h2>
+      <ol class="rules-steps">
+        <li><span class="step-number" aria-hidden="true">01</span><div><strong>Выберите подарки</strong><p>Организатор добавляет фотографии. В каталоге можно отметить один или несколько призов.</p></div></li>
+        <li><span class="step-number" aria-hidden="true">02</span><div><strong>Сохраните заявку</strong><p>Укажите имя и фамилию. До жеребьёвки заявку можно изменить или отозвать в том же браузере.</p></div></li>
+        <li><span class="step-number" aria-hidden="true">03</span><div><strong>Проверьте результаты</strong><p>Организатор запускает жеребьёвку. Приём заявок закрывается, имена победителей появляются под фото.</p></div></li>
+      </ol>
+      <div class="rules-draw">
+        <div class="rules-logic">
+          <h3>Как выбираются победители</h3>
+          <p>Приложение случайно перемешивает подарки и списки желающих, а затем распределяет как можно больше призов. Каждый победитель получает <strong>один подарок из тех, которые сам выбрал</strong>.</p>
+          <ul class="rules-cases">
+            <li><strong>Один претендент.</strong> Если он выбрал только этот приз, приз достанется ему. Если он отметил несколько подарков, ему может достаться другой из выбранных.</li>
+            <li><strong>Пять претендентов.</strong> Если все пятеро выбрали только этот приз, победителя случайно выберут из них. Если претенденты отметили и другие подарки, приложение распределяет все призы вместе.</li>
+            <li><strong>Приз без победителя.</strong> Такой статус появится, если подарок никто не выбрал или все его претенденты получили другие призы.</li>
+          </ul>
+        </div>
+        <aside class="rules-example" aria-labelledby="rules-example-title">
+          <h3 id="rules-example-title">Пример</h3>
+          <p>Анна выбрала кружку и кепку. Борис — только кружку.</p>
+          <p><strong>Анна получит кепку, а Борис — кружку.</strong> Так подарок достанется обоим.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="catalog" id="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-heading">
+        <div>
+          <h2 id="catalog-title">Каталог подарков</h2>
+          <p id="catalog-caption" aria-live="polite"></p>
+        </div>
+        <span class="demo-tag" id="demo-tag" hidden>Демокаталог</span>
+      </div>
+      <div class="gift-grid" id="gift-grid" aria-busy="true"></div>
+    </section>
+  </main>
+
+  <aside class="selection" id="selection" hidden aria-label="Ваша заявка">
+    <div class="shell selection-inner">
+      <div><strong id="selection-title"></strong><p id="selection-hint"></p></div>
+      <button class="button button-primary" id="open-entry" type="button">Сохранить заявку <span aria-hidden="true">↗</span></button>
+    </div>
+  </aside>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <div class="dialog-heading"><h2 id="entry-title">Ваша заявка</h2><button class="close-button" type="button" data-close aria-label="Закрыть">×</button></div>
+    <form id="entry-form">
+      <p class="dialog-copy" id="entry-copy"></p>
+      <label id="entry-name-label">Имя и фамилия<input id="entry-name" name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
+      <p class="form-error" id="entry-error" role="alert" hidden></p>
+      <button class="button button-primary" id="save-entry" type="submit">Сохранить заявку</button>
+    </form>
+  </dialog>
+
+  <dialog id="admin-dialog" aria-labelledby="admin-title">
+    <div class="dialog-heading"><h2 id="admin-title">Организатор</h2><button class="close-button" type="button" data-close aria-label="Закрыть">×</button></div>
+    <p class="form-error" id="admin-error" role="alert" hidden></p>
+    <p class="admin-status" id="admin-status" role="status" hidden></p>
+    <form id="login-form">
+      <p class="dialog-copy">Введите код, который сервер выдаёт при запуске или который задан в ADMIN_CODE.</p>
+      <label>Код организатора<input id="admin-code" type="password" required autocomplete="current-password"></label>
+      <button class="button button-primary" type="submit">Войти</button>
+    </form>
+    <div id="admin-panel" hidden>
+      <form id="gift-form">
+        <h3>Добавить подарок</h3>
+        <label>Название<input name="title" maxlength="80" required></label>
+        <label>Описание <span class="optional">необязательно</span><input name="description" maxlength="240"></label>
+        <label>Фотография <span class="optional">JPG, PNG или WebP, до 3 МБ</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+        <button class="button button-primary" type="submit">Добавить подарок</button>
+      </form>
+      <div id="manage-gifts"></div>
+      <section class="draw-panel">
+        <h3>Розыгрыш</h3>
+        <p class="dialog-copy" id="draw-copy"></p>
+        <button class="button button-primary" id="draw-button" type="button">Провести розыгрыш</button>
+        <div class="draw-confirm" id="draw-confirm" hidden>
+          <p>Приём заявок закроется, и победители появятся в каталоге.</p>
+          <button class="button button-primary" id="confirm-draw" type="button">Подтвердить</button>
+          <button class="button button-outline" id="cancel-draw" type="button">Отмена</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <p class="toast" id="toast" role="status" hidden></p>
+</body>
+</html>
