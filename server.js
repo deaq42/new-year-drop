@@ -1,7 +1,7 @@
 'use strict';
 
 const { createServer } = require('node:http');
-const { randomBytes, randomInt, randomUUID, timingSafeEqual } = require('node:crypto');
+const { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } = require('node:crypto');
 const { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 
@@ -13,6 +13,7 @@ const adminHeader = Buffer.from(encodeURIComponent(adminCode));
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
 const maxPhoto = 3 * 1024 * 1024;
+const maxGiftBody = Math.ceil(maxPhoto * 4 / 3) + 4096;
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -36,6 +37,18 @@ function save(next) {
   writeFileSync(tempFile, JSON.stringify(next), { mode: 0o600 });
   renameSync(tempFile, stateFile);
   state = next;
+}
+
+function photoFile(gift) {
+  return join(photosDir, gift.photoId || gift.id);
+}
+
+function removePhoto(gift) {
+  try {
+    rmSync(photoFile(gift), { force: true });
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function assert(condition, status, message) {
@@ -95,14 +108,32 @@ function snapshot(token) {
   }
   const mine = state.entries.find((entry) => entry.token === token);
   return {
-    gifts: state.gifts.map(({ id, title, description }) => ({
-      id, title, description, photo: `/photos/${id}`,
-      count: counts.get(id) || 0,
-      winner: state.winners[id] || null,
-    })),
+    gifts: state.gifts.map(({ id, title, description, photoId }) => {
+      const winner = state.winners[id];
+      return {
+        id, title, description, photo: photoId ? `/photos/${id}?v=${photoId}` : `/photos/${id}`,
+        count: counts.get(id) || 0,
+        awarded: Boolean(winner), won: Boolean(winner && winner === mine?.name),
+      };
+    }),
     drawnAt: state.drawnAt,
     participantCount: state.entries.length,
     mine: mine ? { name: mine.name, giftIds: mine.giftIds } : null,
+  };
+}
+
+function entryId(entry) {
+  return createHash('sha256').update(`team-drop/entry/${entry.token}`).digest('hex');
+}
+
+function adminSnapshot(token) {
+  const catalog = snapshot(token);
+  return {
+    ...catalog,
+    gifts: catalog.gifts.map((gift) => ({ ...gift, winner: state.winners[gift.id] || null })),
+    entries: state.entries.map((entry) => ({
+      id: entryId(entry), name: entry.name, giftIds: entry.giftIds,
+    })),
   };
 }
 
@@ -167,7 +198,7 @@ async function route(req, res) {
     if (path.startsWith('/photos/')) {
       const gift = state.gifts.find(({ id }) => path === `/photos/${id}`);
       assert(gift, 404, 'Фотография не найдена.');
-      return send(res, 200, gift.photoType, readFileSync(join(photosDir, gift.id)));
+      return send(res, 200, gift.photoType, readFileSync(photoFile(gift)));
     }
   }
 
@@ -193,38 +224,66 @@ async function route(req, res) {
 
   if (path.startsWith('/api/admin/')) requireAdmin(req);
   if (req.method === 'POST' && path === '/api/admin/check') return json(res, 200, { ok: true });
+  if (req.method === 'GET' && path === '/api/admin/lottery') return json(res, 200, adminSnapshot(token));
 
-  if (req.method === 'POST' && path === '/api/admin/gifts') {
-    const data = await body(req, Math.ceil(maxPhoto * 4 / 3) + 4096);
+  const entryRoute = req.method === 'DELETE' && /^\/api\/admin\/entries\/([^/]+)(?:\/gifts\/([^/]+))?$/.exec(path);
+  if (entryRoute) {
     assert(!state.drawnAt, 409, 'Розыгрыш уже завершён.');
+    const [, id, giftId] = entryRoute;
+    const entry = state.entries.find((current) => entryId(current) === id);
+    assert(entry, 404, 'Заявка не найдена.');
+    assert(!giftId || entry.giftIds.includes(giftId), 404, 'На этот подарок заявки уже нет.');
+    const giftIds = giftId ? entry.giftIds.filter((current) => current !== giftId) : [];
+    const entries = giftIds.length
+      ? state.entries.map((current) => current === entry ? { ...entry, giftIds } : current)
+      : state.entries.filter((current) => current !== entry);
+    save({ ...state, entries });
+    return json(res, 200, adminSnapshot(token));
+  }
+
+  const giftPath = '/api/admin/gifts/';
+  const addingGift = req.method === 'POST' && path === '/api/admin/gifts';
+  const editingGift = req.method === 'PUT' && path.startsWith(giftPath);
+  if (addingGift || editingGift) {
+    const data = await body(req, maxGiftBody);
+    assert(!state.drawnAt, 409, 'Розыгрыш уже завершён.');
+    const existing = editingGift ? state.gifts.find(({ id }) => path === giftPath + id) : null;
+    assert(!editingGift || existing, 404, 'Подарок не найден.');
     const title = clean(data.title, 80);
     const description = clean(data.description, 240);
     assert(title.length, 400, 'Введите название подарка.');
-    const photo = photoFrom(data.photo);
-    const id = randomUUID();
-    const file = join(photosDir, id);
-    writeFileSync(file, photo.bytes, { mode: 0o600 });
+    const gift = { ...existing, id: existing?.id || randomUUID(), title, description };
+    const photo = !existing || data.photo !== undefined ? photoFrom(data.photo) : null;
+    if (photo) {
+      gift.photoType = photo.type;
+      // Keep the old image readable until the new reference is committed.
+      if (existing) gift.photoId = randomUUID();
+    }
     try {
-      save({ ...state, gifts: [...state.gifts, { id, title, description, photoType: photo.type }] });
+      if (photo) writeFileSync(photoFile(gift), photo.bytes, { mode: 0o600 });
+      const gifts = existing
+        ? state.gifts.map((current) => current.id === gift.id ? gift : current)
+        : [...state.gifts, gift];
+      save({ ...state, gifts });
     } catch (error) {
-      rmSync(file, { force: true });
+      if (photo) removePhoto(gift);
       throw error;
     }
-    return json(res, 201, snapshot(token));
+    if (existing && photo) removePhoto(existing);
+    return json(res, existing ? 200 : 201, adminSnapshot(token));
   }
 
-  if (req.method === 'DELETE' && path.startsWith('/api/admin/gifts/')) {
-    const id = path.slice('/api/admin/gifts/'.length);
+  if (req.method === 'DELETE' && path.startsWith(giftPath)) {
+    const id = path.slice(giftPath.length);
     assert(!state.drawnAt, 409, 'Розыгрыш уже завершён.');
-    assert(state.gifts.some((gift) => gift.id === id), 404, 'Подарок не найден.');
-    assert(!state.entries.some((entry) => entry.giftIds.includes(id)), 409, 'Этот подарок уже выбрали участники.');
-    save({ ...state, gifts: state.gifts.filter((gift) => gift.id !== id) });
-    try {
-      rmSync(join(photosDir, id), { force: true });
-    } catch (error) {
-      console.error(error);
-    }
-    return json(res, 200, snapshot(token));
+    const gift = state.gifts.find((current) => current.id === id);
+    assert(gift, 404, 'Подарок не найден.');
+    const entries = state.entries
+      .map((entry) => ({ ...entry, giftIds: entry.giftIds.filter((giftId) => giftId !== id) }))
+      .filter((entry) => entry.giftIds.length);
+    save({ ...state, gifts: state.gifts.filter((current) => current.id !== id), entries });
+    removePhoto(gift);
+    return json(res, 200, adminSnapshot(token));
   }
 
   if (req.method === 'POST' && path === '/api/admin/draw') {
@@ -232,7 +291,7 @@ async function route(req, res) {
     assert(state.entries.length, 409, 'Пока нет заявок на подарки.');
     const winners = drawWinners(state.gifts, state.entries);
     save({ ...state, winners, drawnAt: new Date().toISOString() });
-    return json(res, 200, snapshot(token));
+    return json(res, 200, adminSnapshot(token));
   }
 
   json(res, 404, { error: 'Страница не найдена.' });

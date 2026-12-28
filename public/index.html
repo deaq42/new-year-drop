@@ -39,8 +39,8 @@
       <h2 id="rules-title">Правила розыгрыша</h2>
       <ol class="rules-steps">
         <li><span class="step-number" aria-hidden="true">01</span><div><strong>Выберите подарки</strong><p>Организатор добавляет фотографии. В каталоге можно отметить один или несколько призов.</p></div></li>
-        <li><span class="step-number" aria-hidden="true">02</span><div><strong>Сохраните заявку</strong><p>Укажите имя и фамилию. До жеребьёвки заявку можно изменить или отозвать в том же браузере.</p></div></li>
-        <li><span class="step-number" aria-hidden="true">03</span><div><strong>Проверьте результаты</strong><p>Организатор запускает жеребьёвку. Приём заявок закрывается, имена победителей появляются под фото.</p></div></li>
+        <li><span class="step-number" aria-hidden="true">02</span><div><strong>Сохраните заявку</strong><p>Имя из заявки видит организатор. До жеребьёвки заявку можно изменить или отозвать в том же браузере.</p></div></li>
+        <li><span class="step-number" aria-hidden="true">03</span><div><strong>Проверьте результаты</strong><p>После жеребьёвки откройте каталог в том же браузере. Если вы победили, под фото появится отметка «Ваш выигрыш».</p></div></li>
       </ol>
       <div class="rules-draw">
         <div class="rules-logic">
@@ -83,7 +83,8 @@
     <div class="dialog-heading"><h2 id="entry-title">Ваша заявка</h2><button class="close-button" type="button" data-close aria-label="Закрыть">×</button></div>
     <form id="entry-form">
       <p class="dialog-copy" id="entry-copy"></p>
-      <label id="entry-name-label">Имя и фамилия<input id="entry-name" name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
+      <label id="entry-name-label">Имя и фамилия<input id="entry-name" name="name" autocomplete="name" minlength="2" maxlength="80" aria-describedby="entry-visibility" required></label>
+      <p class="dialog-copy" id="entry-visibility">Имя из заявки видит только организатор.</p>
       <p class="form-error" id="entry-error" role="alert" hidden></p>
       <button class="button button-primary" id="save-entry" type="submit">Сохранить заявку</button>
     </form>
@@ -99,22 +100,68 @@
       <button class="button button-primary" type="submit">Войти</button>
     </form>
     <div id="admin-panel" hidden>
-      <form id="gift-form">
-        <h3>Добавить подарок</h3>
+      <div class="admin-tabs" id="admin-tabs" role="group" aria-label="Разделы панели организатора">
+        <button class="button button-outline" id="admin-gifts-tab" type="button" aria-pressed="true" aria-controls="manage-view">Подарки</button>
+        <button class="button button-outline" id="admin-entries-tab" type="button" aria-pressed="false" aria-controls="entries-view">Участники <span id="admin-entry-count"></span></button>
+      </div>
+      <div id="manage-view">
+        <div class="manage-heading">
+          <h3>Подарки</h3>
+          <button class="button button-primary" id="add-gift" type="button">Добавить подарок</button>
+        </div>
+        <p class="dialog-copy" id="manage-empty" hidden>Каталог пока пуст.</p>
+        <ul class="manage-list" id="manage-gifts"></ul>
+        <section class="draw-panel">
+          <h3>Розыгрыш</h3>
+          <p class="dialog-copy" id="draw-copy"></p>
+          <button class="button button-primary" id="draw-button" type="button">Провести розыгрыш</button>
+          <div class="draw-confirm" id="draw-confirm" hidden>
+            <p>Приём заявок закроется, и результаты появятся в каталоге. Имена победителей будут видны в панели организатора.</p>
+            <button class="button button-primary" id="confirm-draw" type="button">Подтвердить</button>
+            <button class="button button-outline" id="cancel-draw" type="button">Отмена</button>
+          </div>
+        </section>
+      </div>
+      <section id="entries-view" aria-labelledby="manage-entries-title" hidden>
+        <div class="manage-heading"><h3 id="manage-entries-title">Заявки участников</h3></div>
+        <p class="dialog-copy" id="manage-entries-empty" hidden></p>
+        <ul class="manage-list" id="manage-entries"></ul>
+      </section>
+      <form id="gift-form" hidden>
+        <h3 id="gift-form-title">Добавить подарок</h3>
         <label>Название<input name="title" maxlength="80" required></label>
         <label>Описание <span class="optional">необязательно</span><input name="description" maxlength="240"></label>
-        <label>Фотография <span class="optional">JPG, PNG или WebP, до 3 МБ</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-        <button class="button button-primary" type="submit">Добавить подарок</button>
+        <div class="gift-current-photo" id="gift-current-photo" hidden>
+          <img id="gift-photo-preview" alt="">
+          <span>Текущая фотография</span>
+        </div>
+        <label><span id="gift-photo-label">Фотография</span> <span class="optional">JPG, PNG или WebP, до 3 МБ</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+        <div class="admin-actions">
+          <button class="button button-primary" id="save-gift" type="submit">Добавить подарок</button>
+          <button class="button button-outline" id="cancel-gift-form" type="button">Отмена</button>
+        </div>
       </form>
-      <div id="manage-gifts"></div>
-      <section class="draw-panel">
-        <h3>Розыгрыш</h3>
-        <p class="dialog-copy" id="draw-copy"></p>
-        <button class="button button-primary" id="draw-button" type="button">Провести розыгрыш</button>
-        <div class="draw-confirm" id="draw-confirm" hidden>
-          <p>Приём заявок закроется, и победители появятся в каталоге.</p>
-          <button class="button button-primary" id="confirm-draw" type="button">Подтвердить</button>
-          <button class="button button-outline" id="cancel-draw" type="button">Отмена</button>
+      <section class="delete-gift-panel" id="delete-gift-panel" aria-labelledby="delete-gift-title" hidden>
+        <h3 id="delete-gift-title">Удалить подарок?</h3>
+        <div class="delete-gift-summary">
+          <img class="manage-photo" id="delete-gift-photo" alt="">
+          <div><strong id="delete-gift-name"></strong><p id="delete-gift-count"></p></div>
+        </div>
+        <p class="dialog-copy">Подарок исчезнет из каталога и из всех заявок на него. Заявки, в которых он был единственным выбором, будут сняты.</p>
+        <div class="admin-actions">
+          <button class="button button-primary" id="confirm-delete-gift" type="button">Удалить подарок</button>
+          <button class="button button-outline" id="cancel-delete-gift" type="button">Отмена</button>
+        </div>
+      </section>
+      <section id="delete-entry-panel" aria-labelledby="delete-entry-title" hidden>
+        <h3 id="delete-entry-title">Удалить заявку?</h3>
+        <div class="delete-gift-summary">
+          <div class="manage-entry"><strong id="delete-entry-name"></strong><p id="delete-entry-gifts"></p></div>
+        </div>
+        <p class="dialog-copy" id="delete-entry-copy"></p>
+        <div class="admin-actions">
+          <button class="button button-primary" id="confirm-delete-entry" type="button">Удалить заявку</button>
+          <button class="button button-outline" id="cancel-delete-entry" type="button">Отмена</button>
         </div>
       </section>
     </div>
